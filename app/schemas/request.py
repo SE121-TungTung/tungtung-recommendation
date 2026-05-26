@@ -20,6 +20,7 @@ class RecommendationRequest(BaseModel):
     exam_type: str = Field(default="ielts", pattern=r"^(ielts|cefr)$")
     days_since_last_activity: int = Field(default=-1)
     recent_ai_feedback: List[str] = Field(default=[])
+    suggested_test_ids: List[str] = Field(default=[], description="Pre-matched test IDs from backend")
 
 
 class ScorePredictionRequest(BaseModel):

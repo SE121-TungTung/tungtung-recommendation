@@ -1,4 +1,5 @@
 """Gemini Flash wrapper for personalized recommendation generation"""
+import json
 import logging
 from typing import Dict, List, Any, Optional
 
@@ -29,8 +30,12 @@ class GeminiClient:
         pattern: str,
         target_band: float,
         recent_feedback: List[str] = None
-    ) -> List[str]:
-        """Generate 5 personalized tips in Vietnamese"""
+    ) -> Dict[str, List[str]]:
+        """Generate structured tips per IELTS skill in Vietnamese.
+        
+        Returns:
+            {"reading": [...], "listening": [...], "writing": [...], "speaking": [...], "overall": [...]}
+        """
         if not self.model:
             return self._fallback_tips(weakest_skill, weak_areas)
         
@@ -42,16 +47,48 @@ class GeminiClient:
         try:
             response = self.model.generate_content(prompt)
             text = response.text.strip()
-            # Parse numbered tips
+            
+            # Strip markdown code fences if present
+            if text.startswith("```"):
+                # Remove ```json\n...\n```
+                lines = text.split("\n")
+                lines = [l for l in lines if not l.strip().startswith("```")]
+                text = "\n".join(lines)
+            
+            # Parse JSON response
+            parsed = json.loads(text)
+            
+            # Validate structure
+            result = {}
+            for skill in ["reading", "listening", "writing", "speaking", "overall"]:
+                tips = parsed.get(skill, [])
+                if isinstance(tips, str):
+                    tips = [tips]
+                result[skill] = [t for t in tips if isinstance(t, str) and t.strip()]
+            
+            # Ensure at least something is returned
+            if not any(result.values()):
+                return self._fallback_tips(weakest_skill, weak_areas)
+            
+            return result
+            
+        except json.JSONDecodeError:
+            logger.warning(f"Gemini returned non-JSON tips, attempting line parse: {text[:200]}")
+            # Fallback: try to parse as plain text lines, assign all to weakest skill
             tips = []
             for line in text.split("\n"):
                 line = line.strip()
                 if line and (line[0].isdigit() or line.startswith("-") or line.startswith("•")):
-                    # Remove leading number/bullet
                     clean = line.lstrip("0123456789.-•) ").strip()
                     if clean:
                         tips.append(clean)
-            return tips[:5] if tips else [text]
+            if tips:
+                result = {"reading": [], "listening": [], "writing": [], "speaking": [], "overall": []}
+                result[weakest_skill if weakest_skill in result else "overall"] = tips[:3]
+                result["overall"] = tips[3:5] if len(tips) > 3 else ["Duy trì lịch học đều đặn mỗi ngày."]
+                return result
+            return self._fallback_tips(weakest_skill, weak_areas)
+            
         except Exception as e:
             logger.error(f"Gemini tips generation error: {e}")
             return self._fallback_tips(weakest_skill, weak_areas)
@@ -107,38 +144,29 @@ class GeminiClient:
     
     # ─── Fallbacks ────────────────────────────────────────────────────
     
-    def _fallback_tips(self, weakest_skill: str, weak_areas: List[str]) -> List[str]:
-        tips_map = {
-            "writing": [
-                "Luyện viết Task 2 mỗi ngày với topic IELTS phổ biến, tập trung vào cấu trúc đoạn văn.",
-                "Đọc các bài mẫu band 7+ và phân tích cách sử dụng linking words.",
-                "Tập paraphrase đề bài — không lặp lại từ trong đề.",
-                "Mở rộng vốn từ theo chủ đề: Education, Technology, Environment.",
-                "Viết xong thì tự sửa: kiểm tra ngữ pháp, mạch lạc, từ vựng trước khi nộp."
-            ],
-            "speaking": [
-                "Tập nói với đồng hồ bấm giờ — Part 2 phải nói đủ 2 phút.",
-                "Thu âm và nghe lại để nhận ra lỗi phát âm, ngữ pháp.",
-                "Học các cụm từ tự nhiên (collocations) thay vì từ đơn lẻ.",
-                "Luyện paraphrasing câu hỏi trước khi trả lời.",
-                "Tập kể chuyện có cấu trúc: mở đầu, phát triển, kết luận."
-            ],
+    def _fallback_tips(self, weakest_skill: str, weak_areas: List[str]) -> Dict[str, List[str]]:
+        """Structured fallback tips by skill"""
+        return {
             "reading": [
                 "Đọc skimming trước — nắm ý chính mỗi đoạn trong 2-3 phút.",
-                "Luyện kỹ thuật scanning để tìm thông tin cụ thể nhanh hơn.",
-                "Đọc bài báo tiếng Anh mỗi ngày (BBC, The Guardian) để quen cấu trúc.",
-                "Gạch chân keywords trong câu hỏi trước khi đọc passage.",
-                "Quản lý thời gian: max 20 phút per passage."
+                "Gạch chân keywords trong câu hỏi trước khi đọc passage."
             ],
             "listening": [
-                "Nghe podcast/TED Talk mỗi ngày — bắt đầu từ chủ đề quen thuộc.",
-                "Luyện nghe và ghi chép (note-taking) — tập trung từ khóa.",
-                "Đọc câu hỏi trước khi audio bắt đầu.",
-                "Tập nghe accent khác nhau: British, Australian, American.",
-                "Làm bài nghe trong điều kiện thực tế — không dừng lại."
+                "Nghe podcast/TED Talk mỗi ngày, bắt đầu từ chủ đề quen thuộc.",
+                "Đọc câu hỏi trước khi audio bắt đầu — predict đáp án."
+            ],
+            "writing": [
+                "Luyện viết Task 2 mỗi ngày, tập trung vào cấu trúc 4 đoạn.",
+                "Tập paraphrase đề bài — không lặp lại từ ngữ trong đề."
+            ],
+            "speaking": [
+                "Tập nói Part 2 với đồng hồ bấm giờ — phải nói đủ 2 phút.",
+                "Thu âm và nghe lại để nhận ra lỗi phát âm."
+            ],
+            "overall": [
+                "Dành ít nhất 60 phút mỗi ngày, chia đều cho kỹ năng yếu nhất và ôn luyện toàn diện."
             ]
         }
-        return tips_map.get(weakest_skill, tips_map["writing"])
     
     def _fallback_narrative(self, current: float, target: float, weeks: int) -> str:
         months = max(1, weeks // 4)

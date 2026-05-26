@@ -1,4 +1,4 @@
-"""Prompt templates for Gemini Flash"""
+"""Prompt templates for Gemini Flash — structured by IELTS skill"""
 from typing import Dict, List
 
 
@@ -10,11 +10,11 @@ def build_tips_prompt(
     target_band: float,
     recent_feedback: List[str] = None
 ) -> str:
-    scores_str = ", ".join(f"{k}: {v}" for k, v in skill_scores.items())
-    weak_str = ", ".join(weak_areas)
-    feedback_str = "\n".join(recent_feedback[:3]) if recent_feedback else "Không có"
+    scores_str = ", ".join(f"{k}: {v}" for k, v in skill_scores.items()) or "Chưa có dữ liệu"
+    weak_str = ", ".join(weak_areas) or "Chưa xác định"
+    feedback_str = "\n".join(recent_feedback[:5]) if recent_feedback else "Không có"
     
-    return f"""Bạn là chuyên gia IELTS với 15 năm kinh nghiệm. Hãy cho 5 tips cải thiện CỤ THỂ và THỰC TẾ bằng tiếng Việt.
+    return f"""Bạn là chuyên gia IELTS với 15 năm kinh nghiệm. Hãy cho lời khuyên CỤ THỂ và THỰC TẾ bằng tiếng Việt, CHIA THEO TỪNG KỸ NĂNG.
 
 Thông tin học viên:
 - Điểm hiện tại: {scores_str}
@@ -22,16 +22,25 @@ Thông tin học viên:
 - Các kỹ năng cần cải thiện: {weak_str}
 - Pattern học tập: {pattern}
 - Mục tiêu band: {target_band}
-- Feedback AI gần đây: {feedback_str}
+- Feedback AI gần đây từ các bài thi: {feedback_str}
 
-Yêu cầu:
-1. Mỗi tip phải cụ thể, actionable (VD: "Viết 1 bài Task 2 mỗi ngày" chứ không phải "Luyện writing")
-2. Ưu tiên kỹ năng yếu nhất ({weakest_skill})
-3. Phù hợp với trình độ hiện tại
-4. Nếu có feedback AI → cho tips dựa trên feedback đó
-5. Dùng tiếng Việt tự nhiên, dễ hiểu
+YÊU CẦU TRẢ LỜI ĐÚNG ĐỊNH DẠNG JSON sau (không thêm text ngoài JSON):
+{{
+  "reading": ["tip cụ thể cho Reading"],
+  "listening": ["tip cụ thể cho Listening"],
+  "writing": ["tip cụ thể cho Writing"],
+  "speaking": ["tip cụ thể cho Speaking"],
+  "overall": ["tip tổng hợp chiến lược chung"]
+}}
 
-Trả lời đúng 5 tips, mỗi tip 1 dòng, đánh số 1-5."""
+QUY TẮC:
+1. Mỗi skill cho 1-2 tips cụ thể, actionable. VD: "Luyện skimming 1 bài mỗi ngày, đặt timer 15 phút" — KHÔNG viết chung chung "luyện reading".
+2. Kỹ năng yếu nhất ({weakest_skill}) cho 2 tips, các kỹ năng khác cho 1 tip.
+3. "overall" cho 1 tip chiến lược tổng hợp (quản lý thời gian, lịch học, mental...).
+4. Nếu có feedback AI → dựa trên feedback đó để cho tips phù hợp.
+5. Phù hợp với trình độ hiện tại — không cho tip quá nâng cao nếu band thấp.
+6. Dùng tiếng Việt tự nhiên, dễ hiểu.
+7. CHỈ trả lời JSON, không thêm markdown hay text."""
 
 
 def build_learning_path_prompt(

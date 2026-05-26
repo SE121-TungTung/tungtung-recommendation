@@ -5,7 +5,7 @@ from fastapi import APIRouter
 
 from app.schemas.request import RecommendationRequest
 from app.schemas.response import (
-    RecommendationResponse, RecommendationData,
+    RecommendationResponse, RecommendationData, SkillTips,
     LearningPath, Milestone, NudgeMessage, MaterialSuggestion
 )
 from app.core.cefr_mapping import (
@@ -28,15 +28,20 @@ async def recommend(req: RecommendationRequest):
     Called by tungtung-be proxy service.
     
     Pipeline:
-        1. ML: Score prediction (XGBoost)
-        2. ML: Weakness detection (K-Means)
-        3. ML: Time-to-target estimation
-        4. LLM: Personalized tips (Gemini Flash)
-        5. LLM: Learning path narrative
-        6. LLM: Nudge message (if inactive)
+        1. Handle empty data (onboarding students)
+        2. ML: Score prediction (XGBoost)
+        3. ML: Weakness detection (K-Means)
+        4. ML: Time-to-target estimation
+        5. LLM: Personalized tips per skill (Gemini Flash)
+        6. LLM: Learning path narrative
+        7. LLM: Nudge message (if inactive)
     """
     skill_scores = req.skill_scores
     target_band = normalize_target(req.target_band, req.target_cefr)
+    
+    # ── 0. Handle students with NO test data ─────────────────────────
+    if not skill_scores:
+        return _build_onboarding_response(req, target_band)
     
     # ── 1. Score Prediction ──────────────────────────────────────────
     prediction = predict_score(
@@ -81,8 +86,8 @@ async def recommend(req: RecommendationRequest):
     else:
         rec_type = "daily_practice"
     
-    # ── 5. LLM: Generate Tips ────────────────────────────────────────
-    tips = await gemini_client.generate_tips(
+    # ── 5. LLM: Generate Structured Tips ─────────────────────────────
+    tips_dict = await gemini_client.generate_tips(
         skill_scores=skill_scores,
         weakest_skill=weakest_skill,
         weak_areas=weak_areas,
@@ -154,8 +159,8 @@ async def recommend(req: RecommendationRequest):
             title=title_map.get(rec_type, "Gợi ý hôm nay"),
             skill=weakest_skill,
             difficulty=difficulty,
-            suggested_test_ids=[],
-            tips=tips,
+            suggested_test_ids=req.suggested_test_ids if hasattr(req, 'suggested_test_ids') else [],
+            tips=SkillTips(**tips_dict),
             materials=[]
         ),
         learning_path=LearningPath(
@@ -164,6 +169,67 @@ async def recommend(req: RecommendationRequest):
             narrative=narrative
         ),
         nudge=nudge
+    )
+
+
+def _build_onboarding_response(req: RecommendationRequest, target_band: float) -> RecommendationResponse:
+    """
+    Special response for students with NO test history.
+    Instead of generating nonsensical predictions, return an onboarding guide.
+    """
+    target_cefr = req.target_cefr or band_to_cefr(target_band)
+    
+    return RecommendationResponse(
+        predicted_band=0.0,
+        predicted_cefr="N/A",
+        weakest_skill="unknown",
+        estimated_weeks=0,
+        confidence=0.0,
+        current_band=0.0,
+        current_cefr="N/A",
+        target_band=target_band,
+        target_cefr=target_cefr,
+        gap_description="Chưa có đủ dữ liệu để phân tích. Hãy hoàn thành bài kiểm tra đầu tiên!",
+        recommendation_type="onboarding",
+        recommendation_data=RecommendationData(
+            title="Bắt đầu hành trình IELTS của bạn! 🚀",
+            skill="unknown",
+            difficulty="easy",
+            suggested_test_ids=req.suggested_test_ids if hasattr(req, 'suggested_test_ids') else [],
+            tips=SkillTips(
+                reading=[
+                    "Bắt đầu đọc 1 bài báo tiếng Anh ngắn mỗi ngày (BBC Learning English).",
+                    "Luyện kỹ năng skimming: đọc lướt bài trong 2 phút để nắm ý chính."
+                ],
+                listening=[
+                    "Nghe podcast 6 Minute English (BBC) mỗi ngày — ngắn gọn, dễ hiểu.",
+                    "Xem video TED-Ed có phụ đề tiếng Anh, tập nghe không nhìn sub."
+                ],
+                writing=[
+                    "Viết nhật ký tiếng Anh 5-10 câu mỗi ngày để tạo thói quen.",
+                    "Đọc 1 bài mẫu IELTS Writing Task 2 và phân tích cấu trúc bài."
+                ],
+                speaking=[
+                    "Tập tự giới thiệu bản thân bằng tiếng Anh trong 1 phút.",
+                    "Thu âm giọng nói mỗi ngày và so sánh với native speakers."
+                ],
+                overall=[
+                    "Hoàn thành bài kiểm tra đầu tiên trên hệ thống để AI phân tích trình độ và đưa lộ trình chi tiết hơn!"
+                ]
+            ),
+            materials=[]
+        ),
+        learning_path=LearningPath(
+            estimated_weeks=0,
+            milestones=[],
+            narrative=(
+                f"Chào mừng bạn đến với hành trình chinh phục IELTS! "
+                f"Mục tiêu của bạn là band {target_band} ({target_cefr}). "
+                f"Hãy bắt đầu bằng cách hoàn thành bài kiểm tra đầu tiên — "
+                f"AI sẽ phân tích điểm mạnh/yếu và tạo lộ trình cá nhân hóa cho bạn."
+            )
+        ),
+        nudge=None
     )
 
 

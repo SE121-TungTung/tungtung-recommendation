@@ -8,12 +8,21 @@ class MaterialSuggestion(BaseModel):
     relevance_score: float = 0.0
 
 
+class SkillTips(BaseModel):
+    """Tips grouped by IELTS skill + overall strategy"""
+    reading: List[str] = []
+    listening: List[str] = []
+    writing: List[str] = []
+    speaking: List[str] = []
+    overall: List[str] = []
+
+
 class RecommendationData(BaseModel):
     title: str
     skill: str
     difficulty: str = "medium"
     suggested_test_ids: List[str] = []
-    tips: List[str] = []
+    tips: SkillTips = SkillTips()
     materials: List[MaterialSuggestion] = []
 
 
