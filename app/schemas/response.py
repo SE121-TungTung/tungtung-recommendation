@@ -31,6 +31,8 @@ class Milestone(BaseModel):
     target_band: float
     target_cefr: str
     focus: str
+    rationale: str = ""
+    tasks: List[str] = []
 
 
 class LearningPath(BaseModel):
