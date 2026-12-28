@@ -1,0 +1,10 @@
+[run]
+branch = False
+source =
+    app
+omit =
+    */__init__.py
+
+[report]
+fail_under = 80
+show_missing = True
