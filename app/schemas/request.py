@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, List
+from typing import Any, Optional, Dict, List
 
 
 class RecommendationRequest(BaseModel):
@@ -21,6 +21,10 @@ class RecommendationRequest(BaseModel):
     days_since_last_activity: int = Field(default=-1)
     recent_ai_feedback: List[str] = Field(default=[])
     suggested_test_ids: List[str] = Field(default=[], description="Pre-matched test IDs from backend")
+    learning_signals: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="6 learning signals from tungtung-be (exam, pronunciation, flashcards, CAT, attendance/streak, mistakes)",
+    )
 
 
 class ScorePredictionRequest(BaseModel):

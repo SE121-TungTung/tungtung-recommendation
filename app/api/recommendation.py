@@ -93,7 +93,8 @@ async def recommend(req: RecommendationRequest):
         weak_areas=weak_areas,
         pattern=pattern,
         target_band=target_band,
-        recent_feedback=req.recent_ai_feedback
+        recent_feedback=req.recent_ai_feedback,
+        learning_signals=req.learning_signals,
     )
     
     # ── 6. Build Learning Path ───────────────────────────────────────
@@ -105,7 +106,8 @@ async def recommend(req: RecommendationRequest):
         target_band=target_band,
         milestones=[m.model_dump() for m in milestones],
         weakest_skill=weakest_skill,
-        estimated_weeks=estimated_weeks
+        estimated_weeks=estimated_weeks,
+        learning_signals=req.learning_signals,
     )
     
     # ── 7. Nudge (if inactive) ───────────────────────────────────────

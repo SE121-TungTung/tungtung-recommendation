@@ -29,7 +29,8 @@ class GeminiClient:
         weak_areas: List[str],
         pattern: str,
         target_band: float,
-        recent_feedback: List[str] = None
+        recent_feedback: List[str] = None,
+        learning_signals: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, List[str]]:
         """Generate structured tips per IELTS skill in Vietnamese.
         
@@ -41,7 +42,8 @@ class GeminiClient:
         
         prompt = build_tips_prompt(
             skill_scores, weakest_skill, weak_areas,
-            pattern, target_band, recent_feedback
+            pattern, target_band, recent_feedback,
+            learning_signals=learning_signals,
         )
         
         try:
@@ -99,7 +101,8 @@ class GeminiClient:
         target_band: float,
         milestones: List[Dict],
         weakest_skill: str,
-        estimated_weeks: int
+        estimated_weeks: int,
+        learning_signals: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Generate learning path narrative in Vietnamese"""
         if not self.model:
@@ -107,7 +110,8 @@ class GeminiClient:
         
         prompt = build_learning_path_prompt(
             current_band, target_band, milestones,
-            weakest_skill, estimated_weeks
+            weakest_skill, estimated_weeks,
+            learning_signals=learning_signals,
         )
         
         try:

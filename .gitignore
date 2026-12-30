@@ -6,3 +6,6 @@ data/
 dist/
 build/
 .venv/
+.pytest_cache/
+.coverage
+coverage.xml
