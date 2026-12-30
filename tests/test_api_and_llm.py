@@ -29,10 +29,26 @@ def test_root_and_health():
 
 
 def test_prompts_builders():
-    p_tips = build_tips_prompt({"reading": 6.0, "writing": 5.0}, "writing", ["writing"], "writing_gap", 7.0, ["Work on CC"])
+    signals = {
+        "adaptive_quiz": {"estimated_band": 5.5, "theta": -0.2},
+        "flashcards": {"due_today": 6},
+        "pronunciation": {"average_score": 78, "weak_phonemes": [{"phoneme": "/θ/"}]},
+        "mistakes": {"unresolved_count": 4, "top_skill": "reading"},
+        "streak": {"current_streak": 7},
+        "attendance": {"attendance_rate": 92},
+    }
+    p_tips = build_tips_prompt(
+        {"reading": 6.0, "writing": 5.0}, "writing", ["writing"], "writing_gap", 7.0, ["Work on CC"], learning_signals=signals
+    )
     assert "writing" in p_tips and "7.0" in p_tips
-    p_path = build_learning_path_prompt(5.5, 7.0, [{"month": 1, "target_band": 6.0, "focus": "Grammar"}], "writing", 16)
+    assert "CAT 3PL-IRT: Band 5.5" in p_tips
+    assert "6 thẻ đến hạn" in p_tips
+    assert "4 câu chưa sửa" in p_tips
+    p_path = build_learning_path_prompt(
+        5.5, 7.0, [{"month": 1, "target_band": 6.0, "focus": "Grammar"}], "writing", 16, learning_signals=signals
+    )
     assert "5.5" in p_path and "16" in p_path
+    assert "Phát âm AI: 78/100" in p_path
     p_nudge = build_nudge_prompt(5, 5.5, 7.0, "speaking")
     assert "5" in p_nudge and "speaking" in p_nudge
 
