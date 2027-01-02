@@ -96,3 +96,25 @@ def test_weakness_detector_and_patterns():
     with patch("app.ml.weakness.os.path.exists", return_value=False):
         weakness.load_model()
         assert weakness._model is None
+
+
+def test_predictor_real_model_partial_and_mixed_skills():
+    predictor.load_model()
+    assert predictor._model is not None
+
+    assert predictor.predict_score({}, 0.0, 0, 7.5) == {"predicted_band": 0.0, "confidence": 0.0}
+    assert predictor.predict_score({"reading": 0.0}, 0.0, 0, 7.5) == {"predicted_band": 0.0, "confidence": 0.0}
+
+    for scores in [
+        {"mixed": 6.5},
+        {"grammar": 6.5},
+        {"reading": 6.5},
+        {"reading": 6.5, "listening": 6.5},
+    ]:
+        res = predictor.predict_score(scores, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+        assert res["predicted_band"] == 6.5, f"Unexpected prediction for {scores}: {res}"
+
+    # Non-canonical skill does not crash weakness detector
+    weak_mixed = weakness.detect_weakness({"mixed": 6.5})
+    assert weak_mixed["pattern"] == "insufficient_data"
+    assert weak_mixed["weakest_skill"] == "unknown"

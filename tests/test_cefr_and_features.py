@@ -69,6 +69,28 @@ def test_feature_engineering_and_velocity():
     assert vec[0][9] == 0.0
 
 
+def test_feature_engineering_imputes_missing_and_non_canonical_skills():
+    vec_mixed = extract_features({"mixed": 6.5}, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+    assert list(vec_mixed[0][:4]) == [6.5, 6.5, 6.5, 6.5]
+
+    vec_grammar = extract_features({"grammar": 6.5}, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+    assert list(vec_grammar[0][:4]) == [6.5, 6.5, 6.5, 6.5]
+
+    vec_single = extract_features({"reading": 6.5}, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+    assert list(vec_single[0][:4]) == [6.5, 6.5, 6.5, 6.5]
+
+    vec_two = extract_features(
+        {"reading": 6.0, "listening": 7.0}, attendance_rate=0.0, days_enrolled=0, target_band=7.5
+    )
+    assert list(vec_two[0][:4]) == [6.0, 7.0, 6.5, 6.5]
+
+    vec_empty = extract_features({}, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+    assert list(vec_empty[0][:4]) == [0.0, 0.0, 0.0, 0.0]
+
+    vec_zero = extract_features({"reading": 0.0}, attendance_rate=0.0, days_enrolled=0, target_band=7.5)
+    assert list(vec_zero[0][:4]) == [0.0, 0.0, 0.0, 0.0]
+
+
 def test_verify_api_key():
     with patch("app.core.security.INTERNAL_API_KEY", "dev-key"):
         assert verify_api_key(None) is True

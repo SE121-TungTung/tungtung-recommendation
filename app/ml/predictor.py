@@ -6,7 +6,7 @@ import logging
 from typing import Dict, Any
 
 from app.core.config import PREDICTOR_MODEL_PATH
-from app.ml.feature_engineering import extract_features
+from app.ml.feature_engineering import CANONICAL_SKILLS, extract_features
 
 logger = logging.getLogger(__name__)
 
@@ -40,25 +40,52 @@ def predict_score(
         {predicted_band, confidence}
     """
     global _model
-    
+
+    scores = skill_scores or {}
+    positive_vals = [
+        float(v)
+        for v in scores.values()
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and float(v) > 0
+    ]
+    if not positive_vals:
+        return {"predicted_band": 0.0, "confidence": 0.0}
+
     if _model is not None:
         # ML prediction
         features = extract_features(
-            skill_scores, attendance_rate, days_enrolled,
+            scores, attendance_rate, days_enrolled,
             target_band, score_history, exam_type
         )
         predicted = float(_model.predict(features)[0])
         predicted = round(max(0.0, min(9.0, predicted)) * 2) / 2  # Round to nearest 0.5
-        
+
+        current_avg = float(np.mean(positive_vals))
+        min_plausible = round(max(0.0, current_avg - 0.5) * 2) / 2
+        if predicted < min_plausible:
+            logger.warning(
+                "XGBoost predicted implausibly low band %.1f vs current avg %.2f; clamping to half-band avg.",
+                predicted,
+                current_avg,
+            )
+            predicted = round(min(9.0, current_avg) * 2) / 2
+
+        canonical_count = sum(
+            1
+            for s in CANONICAL_SKILLS
+            if isinstance(scores.get(s), (int, float))
+            and not isinstance(scores.get(s), bool)
+            and float(scores.get(s)) > 0
+        )
+
         # Confidence from model (use predict_proba proxy or variance)
         confidence = 0.75  # Baseline for XGBoost
-        if hasattr(_model, 'predict') and len(skill_scores) >= 3:
-            confidence = min(0.95, 0.6 + len(skill_scores) * 0.05 + (attendance_rate / 100) * 0.15)
+        if hasattr(_model, 'predict') and canonical_count >= 3:
+            confidence = min(0.95, 0.6 + canonical_count * 0.05 + (attendance_rate / 100) * 0.15)
         
         return {"predicted_band": predicted, "confidence": round(confidence, 2)}
     
     # Heuristic fallback when no trained model available
-    return _heuristic_predict(skill_scores, attendance_rate, days_enrolled, target_band, score_history)
+    return _heuristic_predict(scores, attendance_rate, days_enrolled, target_band, score_history)
 
 
 def _heuristic_predict(
