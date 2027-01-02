@@ -3,6 +3,9 @@ import numpy as np
 from typing import Dict, List, Any
 
 
+CANONICAL_SKILLS = ("reading", "listening", "writing", "speaking")
+
+
 def extract_features(
     skill_scores: Dict[str, float],
     attendance_rate: float,
@@ -26,10 +29,24 @@ def extract_features(
         8: exam_type_ielts (one-hot)
         9: exam_type_cefr (one-hot)
     """
-    reading = skill_scores.get("reading", 0.0)
-    listening = skill_scores.get("listening", 0.0)
-    writing = skill_scores.get("writing", 0.0)
-    speaking = skill_scores.get("speaking", 0.0)
+    scores = skill_scores or {}
+    positive_vals = [
+        float(v)
+        for v in scores.values()
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and float(v) > 0
+    ]
+    fallback_avg = float(np.mean(positive_vals)) if positive_vals else 0.0
+
+    def _get_skill(skill: str) -> float:
+        raw = scores.get(skill)
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and float(raw) > 0:
+            return float(raw)
+        return fallback_avg
+
+    reading = _get_skill("reading")
+    listening = _get_skill("listening")
+    writing = _get_skill("writing")
+    speaking = _get_skill("speaking")
     
     # Calculate score velocity from history
     velocity = _calculate_velocity(score_history) if score_history else 0.0

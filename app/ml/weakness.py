@@ -52,12 +52,30 @@ def detect_weakness(skill_scores: Dict[str, float]) -> Dict[str, Any]:
     available_scores = {s: v for s, v in scores.items() if v > 0}
     
     if not available_scores:
+        extra_positive = {
+            k: float(v)
+            for k, v in skill_scores.items()
+            if k not in SKILL_NAMES
+            and isinstance(v, (int, float))
+            and not isinstance(v, bool)
+            and float(v) > 0
+        }
+        if not extra_positive:
+            return {
+                "weakest_skill": "unknown",
+                "weak_areas": SKILL_NAMES,
+                "skill_gaps": {},
+                "cluster": -1,
+                "pattern": "no_scores"
+            }
+        non_mixed = {k: v for k, v in extra_positive.items() if k.lower() != "mixed"}
+        weakest_extra = min(non_mixed, key=non_mixed.get) if non_mixed else "unknown"
         return {
-            "weakest_skill": "unknown",
+            "weakest_skill": weakest_extra,
             "weak_areas": SKILL_NAMES,
             "skill_gaps": {},
             "cluster": -1,
-            "pattern": "no_scores"
+            "pattern": "insufficient_data"
         }
     
     avg = np.mean(list(available_scores.values()))
@@ -80,7 +98,7 @@ def detect_weakness(skill_scores: Dict[str, float]) -> Dict[str, Any]:
     cluster = -1
     if _model is not None:
         try:
-            feature_vec = np.array([scores[s] for s in SKILL_NAMES]).reshape(1, -1)
+            feature_vec = np.array([scores[s] if scores[s] > 0 else avg for s in SKILL_NAMES]).reshape(1, -1)
             cluster = int(_model.predict(feature_vec)[0])
         except Exception as e:
             logger.warning(f"Cluster prediction failed: {e}")
